@@ -96,7 +96,8 @@
             </div>
         </div>
 
-        <form id="quizForm">
+        <!-- Form dengan fitur novalidate agar validasi kustom kita berjalan mulus -->
+        <form id="quizForm" novalidate>
             <!-- Questions will be dynamically loaded here via JavaScript -->
             <div id="questions-root"></div>
 
@@ -148,7 +149,7 @@
         </span>
     </button>
 
-    <!-- Custom Modal Dialog Confirmation Box (Safe Replacement of window.confirm) -->
+    <!-- Custom Modal Dialog Confirmation Box -->
     <div id="custom-confirm-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[100] transition-opacity duration-300">
         <div class="bg-white rounded-lg shadow-2xl max-w-sm w-full p-6 transform transition-transform duration-300 scale-95">
             <h3 class="text-lg font-bold text-gray-900 mb-2"><i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i> Kosongkan Formulir?</h3>
@@ -394,7 +395,7 @@
                 opts: ["can", "will being", "must be", "may is"],
                 ans: "must be",
                 isGenerated: false,
-                exp: "Kewajiban Pasif (Passive Obligation). Masukan dari warga (benda mati) 'wajib dimasukkan' ke rencana tata kota. Rumus: must + be + V3 (incorporated)."
+                exp: "Rekomendasi Pasif. Perilaku beracun 'sebaiknya dieliminasi' (should be eliminated)."
             },
             {
                 id: 26,
@@ -653,26 +654,23 @@
                 opts: ["High membership fees", "Slow internet connections", "Limited meeting room availability", "Noise and lack of privacy"],
                 ans: "Noise and lack of privacy",
                 isGenerated: false,
-                exp: "Ditemukan setelah kata hubung kontras 'However': '...co-working spaces can be noisy and distracting, and they lack the privacy...'"
+                exp: "Ditemukan di baris ketujuh paragraf dua: 'However, critics point out that co-working spaces can be noisy and distracting, and they lack the privacy needed for confidential work.'"
             }
         ];
 
         let currentQuestions = [];
-        let incorrectCardIds = [];
+        let incorrectCardIds = []; 
         let currentIncorrectIndex = 0;
 
         const root = document.getElementById('questions-root');
+        const form = document.getElementById('quizForm');
         const badge = document.getElementById('answered-badge');
         const progressBar = document.getElementById('progress-bar');
-        const form = document.getElementById('quizForm');
-        const errorToast = document.getElementById('error-toast');
-        const resultCard = document.getElementById('resultCard');
-
         const navPill = document.getElementById('incorrect-nav-pill');
         const pillCount = document.getElementById('pill-incorrect-count');
+        const resultCard = document.getElementById('resultCard');
 
-        // Shuffler Helper
-        function shuffle(array) {
+        function shuffleArray(array) {
             for (let i = array.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [array[i], array[j]] = [array[j], array[i]];
@@ -682,15 +680,15 @@
 
         // Initialize and double-shuffle
         function initQuestions() {
-            // Create a deep copy of the original DB to keep state clean on reload
+            // Duplikasi database dengan deep copy untuk menjaga struktur data awal
             currentQuestions = JSON.parse(JSON.stringify(questionsDB));
             
-            // 1. Shuffle all questions
-            shuffle(currentQuestions);
+            // 1. Acak susunan soal secara penuh
+            shuffleArray(currentQuestions);
 
-            // 2. Shuffle choices within each question
+            // 2. Acak susunan pilihan jawaban di setiap soal
             currentQuestions.forEach(q => {
-                shuffle(q.opts);
+                shuffleArray(q.opts);
             });
         }
 
@@ -698,7 +696,7 @@
             let html = '';
 
             currentQuestions.forEach((qObj) => {
-                // Show Reading passage right above the question if it exists (Wayground style)
+                // Tampilkan stimulus teks bacaan jika ada (Struktur Wayground)
                 if (qObj.passage) {
                     html += `
                         <div class="gform-card bg-purple-50 border-l-4 border-purple-700 italic text-gray-700 whitespace-pre-wrap text-sm sm:text-base leading-relaxed mb-4">
@@ -707,24 +705,24 @@
                     `;
                 }
 
-                // Render options
+                // Tulis seluruh opsi jawaban
                 let optionsHTML = '';
                 qObj.opts.forEach((optText, optIndex) => {
                     const optionId = `q${qObj.id}_opt_${optIndex}`;
                     optionsHTML += `
                         <label id="label_${optionId}" class="flex items-start py-2.5 px-3 rounded hover:bg-gray-100 transition">
-                            <input type="radio" name="question_${qObj.id}" value="${optText}" onchange="updateProgress()" required>
+                            <input type="radio" name="question_${qObj.id}" value="${optText}" onclick="handleRadioClick(this, ${qObj.id})" required>
                             <span class="text-gray-800 text-sm sm:text-base">${optText}</span>
                         </label>
                     `;
                 });
 
-                // Generate marker warning if applicable
+                // Deteksi label opsi hasil generate AI
                 const aiLabel = qObj.isGenerated 
                     ? `<div class="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold bg-amber-100 text-amber-800 py-1 px-2.5 rounded-full"><i class="fa-solid fa-robot"></i> [Opsi di-generate oleh AI, bukan dari gambar asli]</div>` 
                     : '';
 
-                // Question Title Card (Without Question Numbering)
+                // Struktur Card Pertanyaan (Tanpa Penomoran Soal)
                 html += `
                     <div class="gform-card" id="card_q${qObj.id}">
                         <div class="mb-2 text-base sm:text-lg font-medium text-gray-900">
@@ -733,6 +731,12 @@
                         ${aiLabel}
                         <div class="space-y-1 mt-3">
                             ${optionsHTML}
+                        </div>
+                        <!-- Tombol Batal/Hapus Pilihan ala GForm -->
+                        <div class="flex justify-end mt-2 h-6">
+                            <button type="button" id="clear_q${qObj.id}" class="hidden text-xs font-semibold text-gray-500 hover:text-[#673ab7] transition-colors focus:outline-none" onclick="clearQuestionSelection(${qObj.id})">
+                                Hapus pilihan
+                            </button>
                         </div>
                         <!-- Feedback Panel -->
                         <div id="feedback_q${qObj.id}" class="hidden mt-4 p-4 rounded-md border text-sm font-medium"></div>
@@ -743,12 +747,64 @@
             root.innerHTML = html;
         }
 
+        // Handler klik radio button untuk mengosongkan/membatalkan pilihan yang sudah dicentang
+        function handleRadioClick(radio, qId) {
+            const isSubmitted = document.getElementById('submitBtn').style.display === 'none';
+            if (isSubmitted) return;
+
+            // Jika radio yang diklik sebelumnya sudah berstatus aktif (wasChecked === "true")
+            if (radio.dataset.wasChecked === "true") {
+                radio.checked = false;
+                radio.dataset.wasChecked = "false";
+            } else {
+                // Bersihkan penanda status di seluruh opsi dalam satu soal
+                const radios = document.getElementsByName(radio.name);
+                radios.forEach(r => {
+                    r.dataset.wasChecked = "false";
+                });
+                // Tandai radio ini sebagai sedang aktif terpilih
+                radio.dataset.wasChecked = "true";
+            }
+            updateProgress();
+        }
+
+        // Menghapus pilihan jawaban pada kartu soal tertentu
+        function clearQuestionSelection(qId) {
+            const isSubmitted = document.getElementById('submitBtn').style.display === 'none';
+            if (isSubmitted) return;
+
+            const radios = document.querySelectorAll(`input[name="question_${qId}"]`);
+            radios.forEach(r => {
+                r.checked = false;
+                r.dataset.wasChecked = "false";
+            });
+            updateProgress();
+        }
+
         // Real-time progress bar updater
         function updateProgress() {
             let answered = 0;
+            const isSubmitted = document.getElementById('submitBtn').style.display === 'none';
+
             currentQuestions.forEach(qObj => {
                 const checked = form.querySelector(`input[name="question_${qObj.id}"]:checked`);
-                if (checked) answered++;
+                const clearBtn = document.getElementById(`clear_q${qObj.id}`);
+
+                if (checked) {
+                    answered++;
+                    // Tampilkan tombol Hapus Pilihan jika soal terjawab dan form belum terkunci
+                    if (clearBtn) {
+                        if (!isSubmitted) {
+                            clearBtn.classList.remove('hidden');
+                        } else {
+                            clearBtn.classList.add('hidden');
+                        }
+                    }
+                } else {
+                    if (clearBtn) {
+                        clearBtn.classList.add('hidden');
+                    }
+                }
             });
             badge.innerText = answered;
             progressBar.style.width = `${(answered / currentQuestions.length) * 100}%`;
@@ -783,10 +839,10 @@
             errorToast.classList.add('hidden');
             let correctCount = 0;
             let incorrectCount = 0;
-            incorrectCardIds = []; // clear previous errors list
+            incorrectCardIds = []; // reset list kesalahan
             currentIncorrectIndex = 0;
 
-            // Mark evaluation
+            // Kunci semua card pertanyaan dan lakukan evaluasi koreksi
             currentQuestions.forEach((qObj) => {
                 const checkedRadio = form.querySelector(`input[name="question_${qObj.id}"]:checked`);
                 const userVal = checkedRadio.value;
@@ -795,12 +851,16 @@
                 const card = document.getElementById(`card_q${qObj.id}`);
                 const feedback = document.getElementById(`feedback_q${qObj.id}`);
                 
-                // Disable inputs
+                // Kunci input agar tidak bisa diubah
                 const radios = form.querySelectorAll(`input[name="question_${qObj.id}"]`);
                 radios.forEach(r => r.disabled = true);
                 card.classList.add('locked-form');
 
-                // Visual markers matching shuffled options
+                // Hilangkan semua tombol hapus pilihan
+                const clearBtn = document.getElementById(`clear_q${qObj.id}`);
+                if (clearBtn) clearBtn.classList.add('hidden');
+
+                // Skema warna jawaban benar / salah
                 qObj.opts.forEach((optText, optIndex) => {
                     const label = document.getElementById(`label_q${qObj.id}_opt_${optIndex}`);
                     if (optText === correctVal) {
@@ -817,7 +877,7 @@
                     feedback.innerHTML = `<i class="fa-solid fa-circle-check text-green-600 mr-2 text-base"></i> <strong class="text-green-900">BENAR!</strong> <span class="ml-2 font-normal">${qObj.exp}</span>`;
                 } else {
                     incorrectCount++;
-                    incorrectCardIds.push(`card_q${qObj.id}`); // Collect failed cards
+                    incorrectCardIds.push(`card_q${qObj.id}`); // Simpan ID soal salah untuk navigasi locator pill
                     feedback.className = "mt-4 p-4 rounded-md border text-sm font-medium bg-red-50 border-red-200 text-red-800";
                     feedback.innerHTML = `<i class="fa-solid fa-circle-xmark text-red-600 mr-2 text-base"></i> <strong class="text-red-900">SALAH.</strong> <span class="ml-2 font-normal">Jawaban benar: <b>${correctVal}</b>. ${qObj.exp}</span>`;
                 }
@@ -827,7 +887,7 @@
             const scorePercent = Math.round((correctCount / currentQuestions.length) * 100);
             document.getElementById('finalScoreDisplay').innerText = `${scorePercent}/100`;
             
-            // Populate correct and incorrect counts to the result UI
+            // Masukkan data jumlah Benar dan Salah ke Result Card
             document.getElementById('correct-count-badge').innerText = correctCount;
             document.getElementById('incorrect-count-badge').innerText = incorrectCount;
 
@@ -840,7 +900,7 @@
                 msgEl.innerText = "Belajar lagi, Kapten! Klik tombol di pojok kiri bawah untuk meninjau kesalahan dan kuasai analisis Rationale-nya.";
             }
 
-            // Show persistent navigation pill if there are errors
+            // Tampilkan sticky locator pill jika terdapat jawaban salah
             if (incorrectCount > 0) {
                 pillCount.innerText = incorrectCount;
                 navPill.classList.remove('hidden');
@@ -848,14 +908,14 @@
                 navPill.classList.add('hidden');
             }
 
-            // Hide action buttons, show result
+            // Sembunyikan tombol aksi utama, dan tampilkan result dashboard
             document.getElementById('submitBtn').style.display = 'none';
             document.getElementById('clearBtn').style.display = 'none';
             resultCard.classList.remove('hidden');
             resultCard.scrollIntoView({ behavior: 'smooth' });
         });
 
-        // Click handler for persistent navigation pill
+        // Navigasi instan melompat ke soal-soal salah
         navPill.addEventListener('click', function() {
             if (incorrectCardIds.length === 0) return;
 
@@ -865,14 +925,14 @@
             if (targetEl) {
                 targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 
-                // Visual ring flash notification
+                // Efek kilatan transisi (Flash Highlight Ring) warna merah
                 targetEl.classList.add('ring-4', 'ring-red-500', 'scale-[1.01]', 'transition-all', 'duration-300');
                 setTimeout(() => {
                     targetEl.classList.remove('ring-4', 'ring-red-500', 'scale-[1.01]');
                 }, 1500);
             }
 
-            // Cycle index to next incorrect question
+            // Rotasi index melompat ke soal berikutnya
             currentIncorrectIndex = (currentIncorrectIndex + 1) % incorrectCardIds.length;
         });
 
@@ -905,13 +965,14 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        // Inisialisasi Kuis Utama
         function initQuiz() {
             initQuestions();
             renderQuestions();
             updateProgress();
         }
 
-        // Initialize Simulator on Load
+        // Jalankan program setelah dokumen siap
         initQuiz();
     </script>
 </body>
