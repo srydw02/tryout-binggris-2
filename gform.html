@@ -18,7 +18,7 @@
             border: 1px solid #dadce0;
             padding: 24px;
             margin-bottom: 16px;
-            transition: box-shadow 0.2s ease;
+            transition: box-shadow 0.2s ease, transform 0.2s ease;
         }
         .gform-card:hover {
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
@@ -26,15 +26,10 @@
         .header-card {
             border-top: 10px solid #673ab7;
         }
-        .section-divider {
-            border-top: 4px solid #673ab7;
-            margin-top: 40px;
-            margin-bottom: 20px;
-        }
         input[type="radio"] {
             accent-color: #673ab7;
-            width: 18px;
-            height: 18px;
+            width: 20px;
+            height: 20px;
             margin-right: 12px;
             cursor: pointer;
             flex-shrink: 0;
@@ -91,7 +86,7 @@
         <div class="gform-card header-card relative overflow-hidden">
             <h1 class="text-3xl sm:text-4xl font-normal text-gray-900 mb-2">Tryout UAS - Modals & Reading (52 Soal)</h1>
             <p class="text-sm sm:text-base text-gray-600 mb-4">
-                Simulator Ujian Akhir Semester berbasis Google Form. Terdiri dari 52 soal lengkap yang disinkronkan dari data platform Wayground. Soal yang tidak terfoto opsinya telah digenerate secara otomatis oleh asisten AI Anda dan diberikan label khusus.
+                Simulator Ujian Akhir Semester berbasis Google Form. Terdiri dari 52 soal lengkap yang disinkronkan dari platform Wayground. Seluruh soal & opsi jawaban diacak secara dinamis tanpa penomoran untuk memperkuat memori kognitif lu.
             </p>
             <div class="border-t pt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center text-sm gap-2">
                 <div class="font-medium text-red-600">* Menunjukkan pertanyaan wajib</div>
@@ -124,17 +119,49 @@
         <!-- Final Result Dashboard -->
         <div id="resultCard" class="hidden mt-8 gform-card border-t-8 border-green-500 bg-white shadow-xl text-center">
             <h2 class="text-2xl font-bold text-gray-800 mb-2">Hasil Evaluasi Simulasi</h2>
-            <div class="text-6xl font-black text-green-600 my-4" id="finalScoreDisplay">0/100</div>
-            <p id="resultMessage" class="text-gray-700 font-medium mb-6"></p>
+            <div class="text-6xl font-black text-green-600 my-2" id="finalScoreDisplay">0/100</div>
+            
+            <!-- Correct & Incorrect Counts Details -->
+            <div class="flex justify-center gap-6 my-4 text-base sm:text-lg font-bold">
+                <span class="text-green-700 bg-green-50 px-4 py-1.5 rounded-full border border-green-200">
+                    <i class="fa-solid fa-circle-check mr-1"></i> Benar: <span id="correct-count-badge">0</span>
+                </span>
+                <span class="text-red-700 bg-red-50 px-4 py-1.5 rounded-full border border-red-200">
+                    <i class="fa-solid fa-circle-xmark mr-1"></i> Salah: <span id="incorrect-count-badge">0</span>
+                </span>
+            </div>
+
+            <p id="resultMessage" class="text-gray-700 font-medium mb-6 px-4"></p>
             <button onclick="resetSimulator()" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-8 rounded-md transition-colors shadow">
-                Coba Lagi (Reset Ujian)
+                Coba Lagi (Reset & Acak Ulang)
             </button>
         </div>
 
     </div>
 
+    <!-- Sticky Navigation Pill for Incorrect Answers (Bottom-Left) -->
+    <button type="button" id="incorrect-nav-pill" class="hidden fixed bottom-4 left-4 bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-5 rounded-full shadow-2xl flex items-center gap-2 transition-all transform hover:scale-105 active:scale-95 z-50 animate-bounce">
+        <i class="fa-solid fa-circle-xmark text-lg"></i>
+        <span>Salah: <span id="pill-incorrect-count">0</span>/52</span>
+        <span class="text-xs bg-red-800 px-2.5 py-0.5 rounded-full flex items-center gap-1 font-semibold">
+            Lompat <i class="fa-solid fa-angles-down"></i>
+        </span>
+    </button>
+
+    <!-- Custom Modal Dialog Confirmation Box (Safe Replacement of window.confirm) -->
+    <div id="custom-confirm-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[100] transition-opacity duration-300">
+        <div class="bg-white rounded-lg shadow-2xl max-w-sm w-full p-6 transform transition-transform duration-300 scale-95">
+            <h3 class="text-lg font-bold text-gray-900 mb-2"><i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i> Kosongkan Formulir?</h3>
+            <p class="text-sm text-gray-600 mb-6">Apakah Anda benar-benar yakin ingin membersihkan seluruh jawaban dan mengacak kembali semua kuis?</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" id="modal-cancel-btn" class="px-4 py-2 text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors">Batal</button>
+                <button type="button" id="modal-confirm-btn" class="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors">Ya, Kosongkan</button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        // Database of 52 verified questions in exact gameplay order
+        // Database of 52 verified questions in gameplay tracking
         const questionsDB = [
             {
                 id: 1,
@@ -160,6 +187,7 @@
                 q: "______ we implement a four-day workweek to improve employee wellbeing?",
                 opts: ["May", "Will", "Must", "Should"],
                 ans: "Should",
+                isGenerated: false,
                 exp: "Nasihat/Saran Rekomendasi. Pertanyaan ini bermakna 'Haruskah kita menerapkan...' untuk memberikan masukan kesejahteraan karyawan."
             },
             {
@@ -168,6 +196,7 @@
                 q: "The social worker ______ visit the vulnerable families at least once a month.",
                 opts: ["will", "must be", "can", "may be"],
                 ans: "can",
+                isGenerated: false,
                 exp: "Konteks Kemampuan/Peluang. Pekerja sosial tersebut 'bisa/mampu' mengunjungi keluarga rentan sebulan sekali."
             },
             {
@@ -176,6 +205,7 @@
                 q: "The organization ______ not ______ the community's expectations in the last survey.",
                 opts: ["has / met", "have / met", "have / meet", "has / meet"],
                 ans: "has / met",
+                isGenerated: false,
                 exp: "Present Perfect Tense. Subjek tunggal 'The organization' menggunakan 'has not' diikuti kata kerja bentuk ketiga 'met' (V3 dari meet)."
             },
             {
@@ -184,6 +214,7 @@
                 q: "______ I have access to the employee engagement survey results?",
                 opts: ["Must", "Will", "Should", "May"],
                 ans: "May",
+                isGenerated: false,
                 exp: "Izin Formal (Asking Permission). 'May I' adalah cara paling sopan dan resmi untuk menanyakan akses data survei."
             },
             {
@@ -201,6 +232,7 @@
                 q: "The new anti-harassment policy ______ communicated to every department.",
                 opts: ["may", "can", "will", "should be"],
                 ans: "should be",
+                isGenerated: false,
                 exp: "Nasihat Pasif (Passive Advice). Kebijakan baru 'sebaiknya dikomunikasikan'. Rumus: should + be + V3."
             },
             {
@@ -209,6 +241,7 @@
                 q: "Toxic workplace behaviors ______ eliminated through clear code of conduct.",
                 opts: ["will", "may", "should be", "can"],
                 ans: "should be",
+                isGenerated: false,
                 exp: "Rekomendasi Pasif. Perilaku beracun 'sebaiknya dieliminasi' (should be eliminated)."
             },
             {
@@ -217,6 +250,7 @@
                 q: "Every social worker ______ complete 40 hours of continuing education annually.",
                 opts: ["have", "has", "have to", "has to"],
                 ans: "has to",
+                isGenerated: false,
                 exp: "Kewajiban Subjek Tunggal. Kata 'Every...' selalu dianggap tunggal, sehingga mewajibkan penggunaan 'has to' (harus/wajib)."
             },
             {
@@ -225,6 +259,7 @@
                 q: "The new diversity policy ______ to all staff during the next town hall meeting.",
                 opts: ["should explain", "should be explained", "will explain", "may explain"],
                 ans: "should be explained",
+                isGenerated: false,
                 exp: "Kalimat Pasif. Kebijakan keberagaman (benda mati) 'sebaiknya dijelaskan' kepada staf. Rumus: should + be + V3 (explained)."
             },
             {
@@ -233,6 +268,7 @@
                 q: "The gender pay gap ______ closed through pay equity audits.",
                 opts: ["will", "can", "may", "should be"],
                 ans: "should be",
+                isGenerated: false,
                 exp: "Saran Pasif. Kesenjangan upah gender 'sebaiknya ditutup'. Rumus: should + be + V3 (closed)."
             },
             {
@@ -241,6 +277,7 @@
                 q: "With adequate funding, the shelter ______ accommodate 50 more homeless families.",
                 opts: ["may be", "should", "must be", "can"],
                 ans: "can",
+                isGenerated: false,
                 exp: "Konteks Kemampuan (Capability). Dengan dana yang memadai, penampungan itu 'bisa/mampu' menampung lebih banyak keluarga."
             },
             {
@@ -249,6 +286,7 @@
                 q: "The CEO ______ resign if the ethics investigation finds misconduct.",
                 opts: ["can", "must", "may (possibility)", "will"],
                 ans: "must",
+                isGenerated: false,
                 exp: "Kewajiban Aturan Keras (Strong Obligation). CEO 'wajib' mundur jika terbukti melanggar kode etik."
             },
             {
@@ -257,6 +295,7 @@
                 q: "The employee assistance program ______ a dedicated counselor for stress management.",
                 opts: ["have", "have to", "has", "has to"],
                 ans: "has",
+                isGenerated: false,
                 exp: "Kepemilikan Tunggal. Program bantuan karyawan (singular) 'memiliki' (has) seorang konselor stress."
             },
             {
@@ -265,6 +304,7 @@
                 q: "Performance reviews ______ fairly across all departments to avoid favoritism.",
                 opts: ["will conduct", "should be conducted", "should conduct", "may conduct"],
                 ans: "should be conducted",
+                isGenerated: false,
                 exp: "Rekomendasi Moral Pasif. Evaluasi kinerja 'sebaiknya dilaksanakan' secara adil demi menghindari favoritisme."
             },
             {
@@ -275,6 +315,7 @@
                 q: "According to the notice, when must an employee submit a request to work late?",
                 opts: ["By 3:00 PM on the same day", "One day in advance", "One week in advance", "By 7:00 PM on the same day"],
                 ans: "By 3:00 PM on the same day",
+                isGenerated: false,
                 exp: "Ditemukan pada pertengahan teks notice: '...submit a request form to their supervisor by 3:00 PM on the same day.'"
             },
             {
@@ -283,6 +324,7 @@
                 q: "Workplace burnout ______ prevented with better work-life balance initiatives.",
                 opts: ["may be", "will be", "can be", "must be"],
                 ans: "can be",
+                isGenerated: false,
                 exp: "Kemungkinan/Kemampuan Pasif. Kejenuhan kerja 'bisa/dapat dicegah' melalui inisiatif keseimbangan hidup."
             },
             {
@@ -291,6 +333,7 @@
                 q: "The ethics committee ______ review all cases of alleged misconduct impartially.",
                 opts: ["must", "may", "can", "will"],
                 ans: "must",
+                isGenerated: false,
                 exp: "Kewajiban Konstitusi Lembaga. Komite etik 'wajib' memeriksa kasus dugaan pelanggaran secara adil."
             },
             {
@@ -301,6 +344,7 @@
                 q: "According to the article, which regions show the fastest growth in co-working spaces?",
                 opts: ["The Middle East and Antarctica", "North America and Africa", "Asia and Europe", "South America and Australia"],
                 ans: "Asia and Europe",
+                isGenerated: false,
                 exp: "Tertera jelas di pertengahan teks: '...with Asia and Europe showing the fastest growth.'"
             },
             {
@@ -309,6 +353,7 @@
                 q: "The HR director ______ not attend the labor union meeting due to a scheduling conflict.",
                 opts: ["must", "can", "will", "may"],
                 ans: "can",
+                isGenerated: false,
                 exp: "Ketidakmampuan Situasional (Inability). Direktur HR 'tidak bisa' menghadiri rapat serikat pekerja karena bentrok jadwal."
             },
             {
@@ -319,6 +364,7 @@
                 q: "What is the main purpose of this notice?",
                 opts: ["To introduce a new employee benefit", "To change the building's opening hours", "To advertise a security audit service", "To announce a new security policy"],
                 ans: "To announce a new security policy",
+                isGenerated: false,
                 exp: "Tujuan utama surat pemberitahuan tersebut adalah untuk mengumumkan kebijakan keamanan baru (kartu identitas foto wajib)."
             },
             {
@@ -329,6 +375,7 @@
                 q: "Who must be accompanied by an employee inside the building?",
                 opts: ["Contractors and delivery personnel", "All visitors after 7:00 PM", "Department heads", "Security desk officers"],
                 ans: "Contractors and delivery personnel",
+                isGenerated: false,
                 exp: "Ditemukan pada kalimat: 'Contractors and delivery personnel must be escorted by an employee at all times...'"
             },
             {
@@ -337,6 +384,7 @@
                 q: "If public trust declines, the organization ______ a transparency campaign.",
                 opts: ["could launch", "must launch", "may launch", "would launch"],
                 ans: "must launch",
+                isGenerated: false,
                 exp: "Conditional Type 1 (If + Present Tense 'declines') yang menyatakan tindakan wajib di masa depan: 'must launch'."
             },
             {
@@ -345,6 +393,7 @@
                 q: "Community feedback ______ incorporated into the urban development plan.",
                 opts: ["can", "will being", "must be", "may is"],
                 ans: "must be",
+                isGenerated: false,
                 exp: "Kewajiban Pasif (Passive Obligation). Masukan dari warga (benda mati) 'wajib dimasukkan' ke rencana tata kota. Rumus: must + be + V3 (incorporated)."
             },
             {
@@ -353,6 +402,7 @@
                 q: "A good manager ______ listen actively to employees' concerns before making decisions.",
                 opts: ["will", "may", "must", "can"],
                 ans: "must",
+                isGenerated: false,
                 exp: "Kewajiban Utama (Obligation). Manajer yang baik 'harus' mendengarkan suara bawahannya."
             },
             {
@@ -363,6 +413,7 @@
                 q: "What percentage of office space is predicted to be flexible by 2030?",
                 opts: ["40%", "20%", "30%", "10%"],
                 ans: "30%",
+                isGenerated: false,
                 exp: "Berdasarkan kalimat penutup artikel: '...predict that by 2030, nearly 30% of all office space will be flexible.'"
             },
             {
@@ -371,6 +422,7 @@
                 q: "Social inequality ______ through progressive taxation and better public services.",
                 opts: ["must be addressed", "may address", "will address", "can address"],
                 ans: "must be addressed",
+                isGenerated: false,
                 exp: "Kalimat Pasif. Kesenjangan sosial (benda mati) 'wajib ditangani'. Rumus: must + be + V3 (addressed)."
             },
             {
@@ -379,6 +431,7 @@
                 q: "Managers ______ provide constructive feedback rather than criticism.",
                 opts: ["may", "can be", "must be", "should"],
                 ans: "should",
+                isGenerated: false,
                 exp: "Saran Profesional (Recommendation). Manajer 'sebaiknya' memberikan umpan balik membangun daripada sekedar kritikan kasar."
             },
             {
@@ -396,6 +449,7 @@
                 q: "______ you mediate the conflict between the sales and operations teams?",
                 opts: ["Should", "Must", "Can", "May"],
                 ans: "Can",
+                isGenerated: false,
                 exp: "Permintaan Tolong / Kemampuan (Request/Ability). 'Bisakah kamu menengahi konflik di antara kedua departemen tersebut?'"
             },
             {
@@ -406,6 +460,7 @@
                 q: "What position is Mr. Lee applying for?",
                 opts: ["Investment Banker", "Financial Analyst", "Data Scientist", "Human Resources Director"],
                 ans: "Financial Analyst",
+                isGenerated: false,
                 exp: "Kalimat pertama paragraf pembuka surat lamaran James Lee: 'I am writing to apply for the position of Financial Analyst...'"
             },
             {
@@ -414,6 +469,7 @@
                 q: "With proper training, we ______ reduce unconscious bias in recruitment processes.",
                 opts: ["may", "can", "must", "should"],
                 ans: "can",
+                isGenerated: false,
                 exp: "Konteks Kemampuan (Ability). Dengan pelatihan yang benar, kita 'bisa/mampu' mengurangi bias secara objektif."
             },
             {
@@ -422,6 +478,7 @@
                 q: "Confidential employee feedback ______ anonymously to protect whistleblowers.",
                 opts: ["may collect", "will collect", "must be collected", "can collect"],
                 ans: "must be collected",
+                isGenerated: false,
                 exp: "Aturan Pasif Mutlak. Masukan rahasia karyawan 'wajib dikumpulkan' secara anonim. Rumus: must + be + V3 (collected)."
             },
             {
@@ -430,6 +487,7 @@
                 q: "The succession plan ______ reviewed annually to ensure leadership readiness.",
                 opts: ["may be", "must be", "can", "will"],
                 ans: "must be",
+                isGenerated: false,
                 exp: "Prosedur Pasif Wajib. Rencana suksesi kepemimpinan 'wajib diperiksa' secara berkala tiap tahun. Rumus: must + be + V3."
             },
             {
@@ -440,6 +498,7 @@
                 q: "What was required under the previous system?",
                 opts: ["A photo identification card", "A signature in the visitor log", "Approval from a department head", "An escort by an employee"],
                 ans: "A signature in the visitor log",
+                isGenerated: false,
                 exp: "Ditemukan pada baris kedua: '...replaces the previous system, which only required a signature in the visitor log.'"
             },
             {
@@ -448,6 +507,7 @@
                 q: "All donations ______ recorded transparently for public accountability.",
                 opts: ["will", "must be", "may be", "can"],
                 ans: "must be",
+                isGenerated: false,
                 exp: "Aturan Pasif Wajib. Seluruh donasi/sumbangan 'wajib dicatat' dengan transparan demi akuntabilitas publik. Rumus: must + be + V3."
             },
             {
@@ -456,6 +516,7 @@
                 q: "Every team leader ______ complete the emotional intelligence workshop by next month.",
                 opts: ["must", "may", "will", "can"],
                 ans: "can",
+                isGenerated: false,
                 exp: "Peluang & Kapabilitas. Setiap pemimpin tim 'bisa/mampu' menyelesaikan lokakarya tersebut pada bulan depan."
             },
             {
@@ -466,6 +527,7 @@
                 q: "What skill does Mr. Lee mention in his letter?",
                 opts: ["Marketing strategy", "Human resource management", "Financial modeling", "Programming in Python"],
                 ans: "Financial modeling",
+                isGenerated: false,
                 exp: "Tertulis di paragraf utama surat lamaran: 'During my internships, I developed strong skills in financial modeling, data analysis...'"
             },
             {
@@ -474,6 +536,7 @@
                 q: "Social media policies ______ updated regularly to reflect new digital norms.",
                 opts: ["may", "can", "will", "should be"],
                 ans: "should be",
+                isGenerated: false,
                 exp: "Rekomendasi Penyesuaian Pasif. Aturan media sosial 'sebaiknya diperbarui' secara berkala menyesuaikan perkembangan zaman."
             },
             {
@@ -484,6 +547,7 @@
                 q: "What is the main topic of the article?",
                 opts: ["The future of real estate investments", "The advantages of working from home", "The growth and features of co-working spaces", "The decline of traditional offices"],
                 ans: "The growth and features of co-working spaces",
+                isGenerated: false,
                 exp: "Secara keseluruhan, teks tersebut berfokus pada perkembangan pesat (*growth*) serta keunggulan dan tantangan (*features*) dari ruang kantor bersama (co-working spaces)."
             },
             {
@@ -492,6 +556,7 @@
                 q: "Do you think that the new intern ______ handle client communications independently?",
                 opts: ["May", "Should be", "Must be", "Can"],
                 ans: "Can",
+                isGenerated: false,
                 exp: "Konteks Kemampuan/Kompetensi. Pertanyaan ini menanyakan keahlian/kesiapan: 'Apakah anak magang tersebut bisa (can)...'"
             },
             {
@@ -500,6 +565,7 @@
                 q: "The company's CSR strategy ______ aligned with the UN Sustainable Development Goals.",
                 opts: ["can", "will", "may being", "should be"],
                 ans: "should be",
+                isGenerated: false,
                 exp: "Rekomendasi Bisnis Pasif. Strategi CSR korporasi 'sebaiknya diselaraskan' dengan SDGs PBB. Rumus: should + be + V3."
             },
             {
@@ -508,6 +574,7 @@
                 q: "______ I propose a new mentorship program for junior staff?",
                 opts: ["Must", "May", "Should", "Will"],
                 ans: "May",
+                isGenerated: false,
                 exp: "Izin Sopan (Asking Permission). Kata 'May I...' adalah ekspresi standar untuk menawarkan usul program mentoring baru dengan santun."
             },
             {
@@ -516,6 +583,7 @@
                 q: "The management team ______ already ______ the new code of ethics.",
                 opts: ["have / adopted", "have / adopt", "has / adopt", "has / adopted"],
                 ans: "has / adopted",
+                isGenerated: false,
                 exp: "Present Perfect Tense. Subjek kolektif tunggal 'The management team' dianggap satu unit tunggal -> has + V3 (adopted)."
             },
             {
@@ -524,6 +592,7 @@
                 q: "To retain top talent, we ______ offer competitive benefits and growth opportunities.",
                 opts: ["may be", "can", "would have", "must be"],
                 ans: "can",
+                isGenerated: false,
                 exp: "Konteks Kemampuan Aktif. Kita 'bisa/mampu' menawarkan benefit kompetitif untuk mempertahankan karyawan bertalenta."
             },
             {
@@ -545,6 +614,7 @@
                 q: "How can Mr. Lee be contacted?",
                 opts: ["Through his references", "By phone or email", "Only by phone", "Only by mail"],
                 ans: "By phone or email",
+                isGenerated: false,
                 exp: "Tertera di akhir paragraf surat lamaran: '...contact me at (212) 555-0198 (Phone) or via email at j.lee@email.com.'"
             },
             {
@@ -553,6 +623,7 @@
                 q: "Our non-profit organizations ______ several partnerships with local schools.",
                 opts: ["has to", "have to", "have", "has"],
                 ans: "have",
+                isGenerated: false,
                 exp: "Kepemilikan Jamak. Subjek 'Our non-profit organizations' berakhiran 's' (plural), sehingga berpasangan dengan kata 'have'."
             },
             {
@@ -561,6 +632,7 @@
                 q: "The stakeholders ______ not ______ an agreement on the CSR budget yet. (present perfect)",
                 opts: ["have / reach", "has / reach", "has / reached", "have / reached"],
                 ans: "have / reached",
+                isGenerated: false,
                 exp: "Present Perfect Jamak. Subjek 'The stakeholders' berbentuk plural -> have not + V3 (reached)."
             },
             {
@@ -569,6 +641,7 @@
                 q: "The board ______ already ______ the new CEO's strategic plan.",
                 opts: ["have / approve", "have / approved", "has / approve", "has / approved"],
                 ans: "has / approved",
+                isGenerated: false,
                 exp: "Present Perfect. Lembaga direksi 'The board' dianggap kesatuan tunggal -> has + V3 (approved)."
             },
             {
@@ -579,9 +652,14 @@
                 q: "What is mentioned as a disadvantage of co-working spaces?",
                 opts: ["High membership fees", "Slow internet connections", "Limited meeting room availability", "Noise and lack of privacy"],
                 ans: "Noise and lack of privacy",
+                isGenerated: false,
                 exp: "Ditemukan setelah kata hubung kontras 'However': '...co-working spaces can be noisy and distracting, and they lack the privacy...'"
             }
         ];
+
+        let currentQuestions = [];
+        let incorrectCardIds = [];
+        let currentIncorrectIndex = 0;
 
         const root = document.getElementById('questions-root');
         const badge = document.getElementById('answered-badge');
@@ -590,25 +668,37 @@
         const errorToast = document.getElementById('error-toast');
         const resultCard = document.getElementById('resultCard');
 
+        const navPill = document.getElementById('incorrect-nav-pill');
+        const pillCount = document.getElementById('pill-incorrect-count');
+
+        // Shuffler Helper
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // Initialize and double-shuffle
+        function initQuestions() {
+            // Create a deep copy of the original DB to keep state clean on reload
+            currentQuestions = JSON.parse(JSON.stringify(questionsDB));
+            
+            // 1. Shuffle all questions
+            shuffle(currentQuestions);
+
+            // 2. Shuffle choices within each question
+            currentQuestions.forEach(q => {
+                shuffle(q.opts);
+            });
+        }
+
         function renderQuestions() {
             let html = '';
-            let currentSection = '';
 
-            questionsDB.forEach((qObj, index) => {
-                const qNum = index + 1;
-                
-                // Group by major sections if needed
-                if (qObj.section !== currentSection) {
-                    currentSection = qObj.section;
-                    html += `
-                        <div class="section-divider"></div>
-                        <h2 class="text-xl font-semibold text-purple-900 mb-4 px-2 uppercase tracking-wide">
-                            <i class="fa-solid fa-folder-open mr-2"></i> ${currentSection}
-                        </h2>
-                    `;
-                }
-
-                // Show Reading passage above each corresponding reading question (Wayground style)
+            currentQuestions.forEach((qObj) => {
+                // Show Reading passage right above the question if it exists (Wayground style)
                 if (qObj.passage) {
                     html += `
                         <div class="gform-card bg-purple-50 border-l-4 border-purple-700 italic text-gray-700 whitespace-pre-wrap text-sm sm:text-base leading-relaxed mb-4">
@@ -620,10 +710,10 @@
                 // Render options
                 let optionsHTML = '';
                 qObj.opts.forEach((optText, optIndex) => {
-                    const optionId = `q${qNum}_opt_${optIndex}`;
+                    const optionId = `q${qObj.id}_opt_${optIndex}`;
                     optionsHTML += `
                         <label id="label_${optionId}" class="flex items-start py-2.5 px-3 rounded hover:bg-gray-100 transition">
-                            <input type="radio" name="question_${qNum}" value="${optText}" onchange="updateProgress()" required>
+                            <input type="radio" name="question_${qObj.id}" value="${optText}" onchange="updateProgress()" required>
                             <span class="text-gray-800 text-sm sm:text-base">${optText}</span>
                         </label>
                     `;
@@ -634,17 +724,18 @@
                     ? `<div class="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold bg-amber-100 text-amber-800 py-1 px-2.5 rounded-full"><i class="fa-solid fa-robot"></i> [Opsi di-generate oleh AI, bukan dari gambar asli]</div>` 
                     : '';
 
+                // Question Title Card (Without Question Numbering)
                 html += `
-                    <div class="gform-card" id="card_q${qNum}">
+                    <div class="gform-card" id="card_q${qObj.id}">
                         <div class="mb-2 text-base sm:text-lg font-medium text-gray-900">
-                            <span>${qNum}. </span><span>${qObj.q}</span> <span class="text-red-500">*</span>
+                            <span>${qObj.q}</span> <span class="text-red-500">*</span>
                         </div>
                         ${aiLabel}
                         <div class="space-y-1 mt-3">
                             ${optionsHTML}
                         </div>
                         <!-- Feedback Panel -->
-                        <div id="feedback_q${qNum}" class="hidden mt-4 p-4 rounded-md border text-sm font-medium"></div>
+                        <div id="feedback_q${qObj.id}" class="hidden mt-4 p-4 rounded-md border text-sm font-medium"></div>
                     </div>
                 `;
             });
@@ -655,14 +746,14 @@
         // Real-time progress bar updater
         function updateProgress() {
             let answered = 0;
-            for (let i = 1; i <= questionsDB.length; i++) {
-                const checked = form.querySelector(`input[name="question_${i}"]:checked`);
+            currentQuestions.forEach(qObj => {
+                const checked = form.querySelector(`input[name="question_${qObj.id}"]:checked`);
                 if (checked) answered++;
-            }
+            });
             badge.innerText = answered;
-            progressBar.style.width = `${(answered / questionsDB.length) * 100}%`;
+            progressBar.style.width = `${(answered / currentQuestions.length) * 100}%`;
 
-            if (answered === questionsDB.length) {
+            if (answered === currentQuestions.length) {
                 errorToast.classList.add('hidden');
             }
         }
@@ -672,43 +763,46 @@
             e.preventDefault();
 
             let allAnswered = true;
-            let firstUnansweredNum = null;
+            let firstUnansweredId = null;
 
-            for (let i = 1; i <= questionsDB.length; i++) {
-                const checked = form.querySelector(`input[name="question_${i}"]:checked`);
+            for (let i = 0; i < currentQuestions.length; i++) {
+                const qObj = currentQuestions[i];
+                const checked = form.querySelector(`input[name="question_${qObj.id}"]:checked`);
                 if (!checked) {
                     allAnswered = false;
-                    if (firstUnansweredNum === null) firstUnansweredNum = i;
+                    if (firstUnansweredId === null) firstUnansweredId = qObj.id;
                 }
             }
 
             if (!allAnswered) {
                 errorToast.classList.remove('hidden');
-                document.getElementById(`card_q${firstUnansweredNum}`).scrollIntoView({ behavior: 'smooth', block: 'center' });
+                document.getElementById(`card_q${firstUnansweredId}`).scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
             }
 
             errorToast.classList.add('hidden');
             let correctCount = 0;
+            let incorrectCount = 0;
+            incorrectCardIds = []; // clear previous errors list
+            currentIncorrectIndex = 0;
 
             // Mark evaluation
-            questionsDB.forEach((qObj, index) => {
-                const qNum = index + 1;
-                const checkedRadio = form.querySelector(`input[name="question_${qNum}"]:checked`);
+            currentQuestions.forEach((qObj) => {
+                const checkedRadio = form.querySelector(`input[name="question_${qObj.id}"]:checked`);
                 const userVal = checkedRadio.value;
                 const correctVal = qObj.ans;
 
-                const card = document.getElementById(`card_q${qNum}`);
-                const feedback = document.getElementById(`feedback_q${qNum}`);
+                const card = document.getElementById(`card_q${qObj.id}`);
+                const feedback = document.getElementById(`feedback_q${qObj.id}`);
                 
                 // Disable inputs
-                const radios = form.querySelectorAll(`input[name="question_${qNum}"]`);
+                const radios = form.querySelectorAll(`input[name="question_${qObj.id}"]`);
                 radios.forEach(r => r.disabled = true);
                 card.classList.add('locked-form');
 
-                // Visual markers
+                // Visual markers matching shuffled options
                 qObj.opts.forEach((optText, optIndex) => {
-                    const label = document.getElementById(`label_q${qNum}_opt_${optIndex}`);
+                    const label = document.getElementById(`label_q${qObj.id}_opt_${optIndex}`);
                     if (optText === correctVal) {
                         label.classList.add('correct-choice');
                     } else if (optText === userVal && userVal !== correctVal) {
@@ -719,56 +813,106 @@
                 feedback.classList.remove('hidden');
                 if (userVal === correctVal) {
                     correctCount++;
-                    feedback.classList.add('bg-green-50', 'border-green-200', 'text-green-800');
+                    feedback.className = "mt-4 p-4 rounded-md border text-sm font-medium bg-green-50 border-green-200 text-green-800";
                     feedback.innerHTML = `<i class="fa-solid fa-circle-check text-green-600 mr-2 text-base"></i> <strong class="text-green-900">BENAR!</strong> <span class="ml-2 font-normal">${qObj.exp}</span>`;
                 } else {
-                    feedback.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
+                    incorrectCount++;
+                    incorrectCardIds.push(`card_q${qObj.id}`); // Collect failed cards
+                    feedback.className = "mt-4 p-4 rounded-md border text-sm font-medium bg-red-50 border-red-200 text-red-800";
                     feedback.innerHTML = `<i class="fa-solid fa-circle-xmark text-red-600 mr-2 text-base"></i> <strong class="text-red-900">SALAH.</strong> <span class="ml-2 font-normal">Jawaban benar: <b>${correctVal}</b>. ${qObj.exp}</span>`;
                 }
             });
 
-            // Display Score Summary
-            const scorePercent = Math.round((correctCount / questionsDB.length) * 100);
+            // Display Score Summary on Result Card
+            const scorePercent = Math.round((correctCount / currentQuestions.length) * 100);
             document.getElementById('finalScoreDisplay').innerText = `${scorePercent}/100`;
             
+            // Populate correct and incorrect counts to the result UI
+            document.getElementById('correct-count-badge').innerText = correctCount;
+            document.getElementById('incorrect-count-badge').innerText = incorrectCount;
+
             const msgEl = document.getElementById('resultMessage');
             if (scorePercent === 100) {
                 msgEl.innerText = "Gokil, Kapten! Lu dapet nilai sempurna 100/100. Strategi kita berjalan sukses tanpa cacat!";
             } else if (scorePercent >= 80) {
-                msgEl.innerText = "Hebat banget! Skor lu di atas rata-rata. Perbaiki beberapa kesalahan kecil di atas dan coba lagi!";
+                msgEl.innerText = "Hebat banget! Skor lu di atas rata-rata. Klik tombol lompat di pojok kiri bawah untuk melihat & memperbaiki kesalahan.";
             } else {
-                msgEl.innerText = "Belajar lagi, Kapten! Perhatikan analisis 'Rationale' di bawah soal-soal yang salah untuk menaikkan pemahaman.";
+                msgEl.innerText = "Belajar lagi, Kapten! Klik tombol di pojok kiri bawah untuk meninjau kesalahan dan kuasai analisis Rationale-nya.";
             }
 
-            // Hide action button, show dashboard card
+            // Show persistent navigation pill if there are errors
+            if (incorrectCount > 0) {
+                pillCount.innerText = incorrectCount;
+                navPill.classList.remove('hidden');
+            } else {
+                navPill.classList.add('hidden');
+            }
+
+            // Hide action buttons, show result
             document.getElementById('submitBtn').style.display = 'none';
             document.getElementById('clearBtn').style.display = 'none';
             resultCard.classList.remove('hidden');
             resultCard.scrollIntoView({ behavior: 'smooth' });
         });
 
-        // Clear button
-        document.getElementById('clearBtn').addEventListener('click', function() {
-            // Using standard non-intrusive UI text confirm without blocked functions
-            const clearConfirm = confirm("Apakah Anda yakin ingin mengosongkan seluruh jawaban form?");
-            if (clearConfirm) {
-                form.reset();
-                updateProgress();
+        // Click handler for persistent navigation pill
+        navPill.addEventListener('click', function() {
+            if (incorrectCardIds.length === 0) return;
+
+            const targetCardId = incorrectCardIds[currentIncorrectIndex];
+            const targetEl = document.getElementById(targetCardId);
+
+            if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                
+                // Visual ring flash notification
+                targetEl.classList.add('ring-4', 'ring-red-500', 'scale-[1.01]', 'transition-all', 'duration-300');
+                setTimeout(() => {
+                    targetEl.classList.remove('ring-4', 'ring-red-500', 'scale-[1.01]');
+                }, 1500);
             }
+
+            // Cycle index to next incorrect question
+            currentIncorrectIndex = (currentIncorrectIndex + 1) % incorrectCardIds.length;
+        });
+
+        const modal = document.getElementById('custom-confirm-modal');
+        const cancelBtn = document.getElementById('modal-cancel-btn');
+        const confirmBtn = document.getElementById('modal-confirm-btn');
+
+        // Trigger custom confirm modal
+        document.getElementById('clearBtn').addEventListener('click', function() {
+            modal.classList.remove('hidden');
+        });
+
+        cancelBtn.addEventListener('click', function() {
+            modal.classList.add('hidden');
+        });
+
+        confirmBtn.addEventListener('click', function() {
+            modal.classList.add('hidden');
+            form.reset();
+            initQuiz();
         });
 
         // Reset and restart quiz
         function resetSimulator() {
-            renderQuestions();
-            updateProgress();
+            initQuiz();
             document.getElementById('submitBtn').style.display = 'inline-block';
             document.getElementById('clearBtn').style.display = 'inline-block';
             resultCard.classList.add('hidden');
+            navPill.classList.add('hidden');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        // Initialize Simulator
-        renderQuestions();
+        function initQuiz() {
+            initQuestions();
+            renderQuestions();
+            updateProgress();
+        }
+
+        // Initialize Simulator on Load
+        initQuiz();
     </script>
 </body>
 </html>
