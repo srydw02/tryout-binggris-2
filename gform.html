@@ -73,6 +73,12 @@
         .locked-form label {
             pointer-events: none;
         }
+        /* Style for timer inputs */
+        .timer-input::-webkit-outer-spin-button,
+        .timer-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
     </style>
 </head>
 <body class="text-gray-800 antialiased min-h-screen py-10 px-4 sm:px-6">
@@ -92,6 +98,32 @@
                 <div class="font-medium text-red-600">* Menunjukkan pertanyaan wajib</div>
                 <div class="bg-purple-100 text-purple-800 px-3 py-1 rounded-full font-bold">
                     <span id="answered-badge">0</span> / 52 Terjawab
+                </div>
+            </div>
+
+            <!-- Timer Dashboard -->
+            <div class="mt-6 bg-purple-50 p-4 rounded-xl border border-purple-100 shadow-inner flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div class="flex items-center gap-4">
+                    <i class="fa-solid fa-clock text-3xl text-purple-600 animate-pulse"></i>
+                    <div id="timer-display" class="text-4xl font-mono font-black text-purple-800 tracking-wider">00:00:00</div>
+                </div>
+                
+                <div class="flex flex-col sm:flex-row items-center gap-3">
+                    <div id="timer-inputs" class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm">
+                        <input type="number" id="timer-h" min="0" max="23" placeholder="Jam" class="timer-input w-10 text-center text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-400 rounded">
+                        <span class="font-bold text-gray-400">:</span>
+                        <input type="number" id="timer-m" min="0" max="59" placeholder="Men" class="timer-input w-10 text-center text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-400 rounded">
+                        <span class="font-bold text-gray-400">:</span>
+                        <input type="number" id="timer-s" min="0" max="59" placeholder="Det" class="timer-input w-10 text-center text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-400 rounded">
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button type="button" id="btn-set-timer" class="flex-1 bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-bold transition-all shadow-md active:scale-95">
+                            Atur Timer
+                        </button>
+                        <button type="button" id="btn-start-timer" class="hidden flex-1 bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-bold transition-all shadow-md active:scale-95 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-play"></i> Mulai
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -122,12 +154,31 @@
             <h2 class="text-2xl font-bold text-gray-800 mb-2">Hasil Evaluasi Simulasi</h2>
             <div class="text-6xl font-black text-green-600 my-2" id="finalScoreDisplay">0/100</div>
             
+            <!-- Timer Stats Display -->
+            <div id="time-stats" class="hidden flex flex-col sm:flex-row justify-center gap-4 sm:gap-8 mt-6 mb-4 text-sm sm:text-base font-bold text-gray-700 bg-gray-50 py-4 px-6 rounded-xl border border-gray-200">
+                <div class="flex items-center gap-2">
+                    <div class="p-2 bg-purple-100 rounded-lg text-purple-700"><i class="fa-solid fa-hourglass-half"></i></div>
+                    <div class="text-left leading-tight">
+                        <div class="text-xs text-gray-500 uppercase tracking-wide">Waktu Digunakan</div>
+                        <span id="time-used-display" class="text-purple-800 text-lg">00:00:00</span>
+                    </div>
+                </div>
+                <div class="hidden sm:block w-px bg-gray-300"></div>
+                <div class="flex items-center gap-2">
+                    <div class="p-2 bg-amber-100 rounded-lg text-amber-700"><i class="fa-solid fa-stopwatch"></i></div>
+                    <div class="text-left leading-tight">
+                        <div class="text-xs text-gray-500 uppercase tracking-wide">Waktu Tersisa</div>
+                        <span id="time-remaining-display" class="text-amber-800 text-lg">00:00:00</span>
+                    </div>
+                </div>
+            </div>
+
             <!-- Correct & Incorrect Counts Details -->
             <div class="flex justify-center gap-6 my-4 text-base sm:text-lg font-bold">
-                <span class="text-green-700 bg-green-50 px-4 py-1.5 rounded-full border border-green-200">
+                <span class="text-green-700 bg-green-50 px-4 py-1.5 rounded-full border border-green-200 shadow-sm">
                     <i class="fa-solid fa-circle-check mr-1"></i> Benar: <span id="correct-count-badge">0</span>
                 </span>
-                <span class="text-red-700 bg-red-50 px-4 py-1.5 rounded-full border border-red-200">
+                <span class="text-red-700 bg-red-50 px-4 py-1.5 rounded-full border border-red-200 shadow-sm">
                     <i class="fa-solid fa-circle-xmark mr-1"></i> Salah: <span id="incorrect-count-badge">0</span>
                 </span>
             </div>
@@ -158,6 +209,18 @@
                 <button type="button" id="modal-cancel-btn" class="px-4 py-2 text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors">Batal</button>
                 <button type="button" id="modal-confirm-btn" class="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors">Ya, Kosongkan</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Time's Up Auto Submit Modal -->
+    <div id="time-up-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-[110] transition-opacity duration-300 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 text-center transform transition-transform duration-300 scale-95 border-t-8 border-red-500">
+            <div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-stopwatch text-4xl text-red-500 animate-pulse"></i>
+            </div>
+            <h3 class="text-2xl font-black text-gray-900 mb-2">WAKTU HABIS!</h3>
+            <p class="text-base text-gray-600 mb-8">Batas waktu pengerjaan ujian telah selesai. Seluruh jawaban Anda telah dikunci dan disubmit secara otomatis oleh sistem.</p>
+            <button type="button" id="btn-close-time-up" class="w-full px-6 py-3 font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-lg transition-colors shadow-lg">Lihat Hasil Penilaian</button>
         </div>
     </div>
 
@@ -662,8 +725,14 @@
             questions: [],
             answers: {},
             isSubmitted: false,
-            alreadyViewedResult: false
+            alreadyViewedResult: false,
+            timerConfig: 0,       // Total waktu awal (detik)
+            timerRemaining: 0,    // Sisa waktu
+            timerEndTime: null,   // Epoch absolute
+            timerRunning: false
         };
+        
+        let timerInterval = null;
         let incorrectCardIds = []; 
         let currentIncorrectIndex = 0;
 
@@ -674,7 +743,22 @@
         const navPill = document.getElementById('incorrect-nav-pill');
         const pillCount = document.getElementById('pill-incorrect-count');
         const resultCard = document.getElementById('resultCard');
-        const errorToast = document.getElementById('error-toast'); // FIX: Added to prevent fatal Reference Error
+        const errorToast = document.getElementById('error-toast'); 
+
+        // Timer Elements
+        const btnSetTimer = document.getElementById('btn-set-timer');
+        const btnStartTimer = document.getElementById('btn-start-timer');
+        const timerInputs = document.getElementById('timer-inputs');
+        const timerDisplay = document.getElementById('timer-display');
+        const timeUpModal = document.getElementById('time-up-modal');
+
+        // Helper: Format Seconds to HH:MM:SS
+        function formatTime(secs) {
+            const h = String(Math.floor(secs / 3600)).padStart(2, '0');
+            const m = String(Math.floor((secs % 3600) / 60)).padStart(2, '0');
+            const s = String(secs % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
 
         function shuffleArray(array) {
             for (let i = array.length - 1; i > 0; i--) {
@@ -703,17 +787,33 @@
 
         function clearState() {
             localStorage.removeItem('quizState_ModalsUAS');
+            if (timerInterval) clearInterval(timerInterval);
+            
             state = {
                 questions: [],
                 answers: {},
                 isSubmitted: false,
-                alreadyViewedResult: false
+                alreadyViewedResult: false,
+                timerConfig: 0,
+                timerRemaining: 0,
+                timerEndTime: null,
+                timerRunning: false
             };
+            
+            // Reset UI Timer
+            timerInputs.classList.remove('hidden');
+            btnSetTimer.classList.remove('hidden');
+            btnSetTimer.innerText = 'Atur Timer';
+            btnStartTimer.classList.add('hidden');
+            timerDisplay.innerText = '00:00:00';
+            
+            document.getElementById('timer-h').value = '';
+            document.getElementById('timer-m').value = '';
+            document.getElementById('timer-s').value = '';
         }
 
         function initQuestions() {
             if (!loadState()) {
-                // Generate urutan baru hanya jika tidak ada session yang tersimpan
                 state.questions = JSON.parse(JSON.stringify(questionsDB));
                 shuffleArray(state.questions);
                 state.questions.forEach(q => {
@@ -731,8 +831,8 @@
             state.questions.forEach((qObj) => {
                 if (qObj.passage) {
                     html += `
-                        <div class="gform-card bg-purple-50 border-l-4 border-purple-700 italic text-gray-700 whitespace-pre-wrap text-sm sm:text-base leading-relaxed mb-4">
-                            <strong>Stimulus Teks Bacaan:</strong><br>${qObj.passage}
+                        <div class="gform-card bg-purple-50 border-l-4 border-purple-700 italic text-gray-700 whitespace-pre-wrap text-sm sm:text-base leading-relaxed mb-4 shadow-sm">
+                            <strong class="text-purple-900"><i class="fa-solid fa-book-open mr-2"></i>Stimulus Teks Bacaan:</strong><br><br>${qObj.passage}
                         </div>
                     `;
                 }
@@ -740,8 +840,6 @@
                 let optionsHTML = '';
                 qObj.opts.forEach((optText, optIndex) => {
                     const optionId = `q${qObj.id}_opt_${optIndex}`;
-                    
-                    // Restore checked state based on local storage
                     const isChecked = state.answers[qObj.id] === optText ? 'checked' : '';
                     const wasCheckedData = isChecked ? 'true' : 'false';
 
@@ -779,16 +877,86 @@
             root.innerHTML = html;
         }
 
+        // Timer Logic
+        btnSetTimer.addEventListener('click', function() {
+            if (state.timerRunning) return;
+
+            const h = parseInt(document.getElementById('timer-h').value) || 0;
+            const m = parseInt(document.getElementById('timer-m').value) || 0;
+            const s = parseInt(document.getElementById('timer-s').value) || 0;
+
+            const total = (h * 3600) + (m * 60) + s;
+            
+            if (total > 0) {
+                state.timerConfig = total;
+                state.timerRemaining = total;
+                saveState();
+
+                timerDisplay.innerText = formatTime(state.timerRemaining);
+                this.innerText = 'Atur Ulang Timer';
+                btnStartTimer.classList.remove('hidden');
+            } else {
+                alert('Silakan masukkan waktu pengerjaan yang valid!');
+            }
+        });
+
+        btnStartTimer.addEventListener('click', function() {
+            if (state.timerRemaining > 0 && !state.timerRunning) {
+                state.timerRunning = true;
+                state.timerEndTime = Date.now() + (state.timerRemaining * 1000);
+                saveState();
+
+                this.classList.add('hidden'); 
+                btnSetTimer.classList.add('hidden'); 
+                timerInputs.classList.add('hidden');
+
+                startTimerCountdown();
+            }
+        });
+
+        function startTimerCountdown() {
+            if (timerInterval) clearInterval(timerInterval);
+            
+            timerInterval = setInterval(() => {
+                const now = Date.now();
+                state.timerRemaining = Math.max(0, Math.round((state.timerEndTime - now) / 1000));
+                
+                timerDisplay.innerText = formatTime(state.timerRemaining);
+
+                // Tambahkan efek merah kalau waktu tinggal dikit (< 1 menit)
+                if(state.timerRemaining <= 60 && state.timerRemaining > 0) {
+                    timerDisplay.classList.add('text-red-600');
+                    timerDisplay.classList.remove('text-purple-800');
+                }
+                
+                if (state.timerRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    state.timerRunning = false;
+                    handleTimeUp();
+                }
+            }, 1000);
+        }
+
+        function handleTimeUp() {
+            state.isSubmitted = true;
+            saveState();
+            processSubmission();
+            timeUpModal.classList.remove('hidden');
+        }
+
+        document.getElementById('btn-close-time-up').addEventListener('click', () => {
+            timeUpModal.classList.add('hidden');
+            resultCard.scrollIntoView({ behavior: 'smooth' });
+        });
+
         function handleRadioClick(radio, qId) {
             if (state.isSubmitted) return;
 
             if (radio.dataset.wasChecked === "true") {
-                // Cancel pilihan (Toggle Off)
                 radio.checked = false;
                 radio.dataset.wasChecked = "false";
                 delete state.answers[qId];
             } else {
-                // Berpindah pilihan (Toggle On)
                 const radios = document.getElementsByName(radio.name);
                 radios.forEach(r => {
                     r.dataset.wasChecked = "false";
@@ -797,7 +965,6 @@
                 state.answers[qId] = radio.value;
             }
             
-            // Simpan aksi pengguna secara real-time ke lokal
             saveState();
             updateProgress();
         }
@@ -840,6 +1007,13 @@
         }
 
         function processSubmission() {
+            // Hentikan timer jika belum habis
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                state.timerRunning = false;
+                saveState();
+            }
+
             let correctCount = 0;
             let incorrectCount = 0;
             incorrectCardIds = []; 
@@ -852,7 +1026,6 @@
                 const card = document.getElementById(`card_q${qObj.id}`);
                 const feedback = document.getElementById(`feedback_q${qObj.id}`);
                 
-                // Kunci form dari interaksi baru
                 const radios = form.querySelectorAll(`input[name="question_${qObj.id}"]`);
                 radios.forEach(r => r.disabled = true);
                 if (card) card.classList.add('locked-form');
@@ -884,10 +1057,21 @@
                 }
             });
 
+            // Display Score
             const scorePercent = Math.round((correctCount / state.questions.length) * 100);
             document.getElementById('finalScoreDisplay').innerText = `${scorePercent}/100`;
             document.getElementById('correct-count-badge').innerText = correctCount;
             document.getElementById('incorrect-count-badge').innerText = incorrectCount;
+
+            // Timer Stats display in Result Card
+            if (state.timerConfig > 0) {
+                const usedSeconds = state.timerConfig - state.timerRemaining;
+                document.getElementById('time-stats').classList.remove('hidden');
+                document.getElementById('time-remaining-display').innerText = formatTime(state.timerRemaining);
+                document.getElementById('time-used-display').innerText = formatTime(usedSeconds);
+            } else {
+                document.getElementById('time-stats').classList.add('hidden');
+            }
 
             const msgEl = document.getElementById('resultMessage');
             if (scorePercent === 100) {
@@ -909,9 +1093,11 @@
             document.getElementById('clearBtn').style.display = 'none';
             resultCard.classList.remove('hidden');
             
-            // Otomatis gulir ke papan hasil hanya jika baru pertama kali disubmit di session ini
             if(!state.alreadyViewedResult) {
-                resultCard.scrollIntoView({ behavior: 'smooth' });
+                // Biarkan modal yang scroll jika time up, jika submit manual scroll ke result
+                if(state.timerRemaining > 0) {
+                    resultCard.scrollIntoView({ behavior: 'smooth' });
+                }
                 state.alreadyViewedResult = true;
                 saveState();
             }
@@ -992,8 +1178,36 @@
             renderQuestions();
             updateProgress();
             
-            // Langsung evaluasi form jika sebelumnya sudah tersubmit di database localStorage
+            // Handle timer restore
+            if (!state.isSubmitted) {
+                if (state.timerRunning && state.timerEndTime) {
+                    // Timer sedang berjalan sebelum direfresh
+                    const now = Date.now();
+                    if (now < state.timerEndTime) {
+                        btnSetTimer.classList.add('hidden');
+                        btnStartTimer.classList.add('hidden');
+                        timerInputs.classList.add('hidden');
+                        startTimerCountdown();
+                    } else {
+                        // Waktu habis selagi tertutup
+                        state.timerRemaining = 0;
+                        state.timerRunning = false;
+                        handleTimeUp();
+                    }
+                } else if (state.timerConfig > 0) {
+                    // Timer diset tapi belum di-start
+                    timerDisplay.innerText = formatTime(state.timerRemaining);
+                    btnSetTimer.innerText = 'Atur Ulang Timer';
+                    btnStartTimer.classList.remove('hidden');
+                }
+            }
+
             if(state.isSubmitted) {
+                timerInputs.classList.add('hidden');
+                btnSetTimer.classList.add('hidden');
+                btnStartTimer.classList.add('hidden');
+                timerDisplay.innerText = formatTime(state.timerRemaining);
+                
                 processSubmission();
             } else {
                 document.getElementById('submitBtn').style.display = 'inline-block';
